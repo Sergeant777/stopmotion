@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Kidovate | Stop Motion Studio</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Bangers&display=swap');
+        .font-comic { font-family: 'Bangers', cursive; letter-spacing: 0.05em; }
+        body { background-color: #020617; color: white; font-family: sans-serif; overflow: hidden; touch-action: none; }
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        
+        #viewport-frame {
+            height: 500px;
+            width: 100%;
+            background-color: #1e293b;
+            position: relative;
+            border: 8px solid #000;
+            border-radius: 40px;
+            overflow: hidden;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        /* The Hero */
+        #hero-container {
+            position: absolute;
+            cursor: move;
+            z-index: 40;
+            width: 320px;
+            height: 400px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transform-origin: center center;
+            pointer-events: auto;
+        }
+        #hero-container * { pointer-events: none; } 
+
+        /* Onion Skin (The Ghost) */
+        #onion-skin {
+            position: absolute;
+            inset: 0;
+            z-index: 35;
+            opacity: 0.25;
+            pointer-events: none;
+            display: none;
+            background-size: cover;
+            background-position: center;
+        }
+
+        /* Assets / Stickers */
+        .asset-sticker {
+            position: absolute;
+            cursor: move;
+            z-index: 45;
+            width: 100px;
+            height: 100px;
+            pointer-events: auto;
+        }
+        .asset-sticker * { pointer-events: none; }
+
+        /* Playback Overlay */
+        #playback-overlay {
+            position: absolute;
+            inset: 0;
+            z-index: 100;
+            background: black;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+        #playback-img { max-width: 100%; max-height: 100%; object-contain: contain; }
+
+        /* Timeline Thumbnails */
+        .panel-thumb { 
+            border: 4px solid #0f172a; 
+            border-radius: 15px; 
+            overflow: hidden; 
+            background: #1e293b; 
+            flex-shrink: 0; 
+            width: 120px; 
+            aspect-ratio: 4/5; 
+            transition: all 0.2s;
+            position: relative;
+        }
+        .panel-thumb.active-frame { border-color: #06b6d4; transform: scale(1.05); }
+        
+        input[type=range] { -webkit-appearance: none; background: transparent; width: 100%; cursor: pointer; }
+        input[type=range]::-webkit-slider-runnable-track { background: #334155; height: 6px; border-radius: 3px; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; height: 18px; width: 18px; border-radius: 50%; background: #06b6d4; margin-top: -6px; border: 2px solid white; }
+
+        .btn-tab.active { background-color: #06b6d4; color: black; }
+        .hidden-tab { display: none !important; }
+    </style>
+</head>
+<body class="selection:bg-cyan-500/30">
+
+    <nav class="bg-black border-b-4 border-cyan-500 sticky top-0 z-[110] px-4 py-3 shadow-xl">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <div class="bg-cyan-500 text-black px-3 py-1 rounded-lg font-black text-2xl italic rotate-2 font-comic">K</div>
+                <h1 class="text-3xl font-black italic tracking-tighter text-white font-comic uppercase">KIDOVATE <span class="text-cyan-400">ANIMATOR</span></h1>
+            </div>
+            <div class="flex bg-slate-900 p-1 rounded-xl border border-slate-800">
+                <button onclick="switchTab('studio')" id="tab-studio" class="btn-tab active px-4 py-2 rounded-lg text-xs font-black uppercase transition-all">Studio</button>
+                <button onclick="switchTab('about')" id="tab-about" class="btn-tab px-4 py-2 rounded-lg text-xs font-black uppercase transition-all">About</button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto p-4">
+        <div id="content-studio" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Tools Sidebar -->
+            <div class="lg:col-span-3 space-y-5 bg-slate-900 p-5 rounded-[40px] border border-slate-800 shadow-2xl h-fit">
+                
+                <!-- 1. Characters -->
+                <section>
+                    <div class="flex justify-between items-center mb-3">
+                        <h3 class="text-cyan-400 font-black text-xs uppercase flex items-center gap-2"><i data-lucide="user-plus" class="w-3 h-3"></i> 1. Hero</h3>
+                        <button onclick="document.getElementById('hero-upload').click()" class="text-[9px] font-black uppercase bg-slate-800 px-2 py-1 rounded border border-slate-700 hover:text-white">Upload</button>
+                        <input id="hero-upload" type="file" class="hidden" accept="image/*" onchange="handleHeroUpload(event)">
+                    </div>
+                    <div class="flex gap-2 overflow-x-auto pb-2 scrollbar-hide" id="hero-gallery"></div>
+                </section>
+
+                <!-- 2. Scene -->
+                <section class="bg-black/20 p-4 rounded-3xl border border-slate-800 space-y-3">
+                    <div class="flex justify-between items-center">
+                        <h3 class="text-cyan-400 font-black text-xs uppercase flex items-center gap-2"><i data-lucide="image" class="w-3 h-3"></i> 2. Scene</h3>
+                        <button onclick="document.getElementById('bg-upload').click()" class="text-[9px] font-black uppercase bg-slate-800 px-2 py-1 rounded border border-slate-700">Upload</button>
+                        <input id="bg-upload" type="file" class="hidden" accept="image/*" onchange="handleBgUpload(event)">
+                    </div>
+                    <div class="flex gap-2 flex-wrap" id="color-palette"></div>
+                </section>
+
+                <!-- 3. Assets -->
+                <section class="bg-black/20 p-4 rounded-3xl border border-slate-800 space-y-3">
+                    <div class="flex justify-between items-center">
+                        <h3 class="text-cyan-400 font-black text-xs uppercase flex items-center gap-2"><i data-lucide="plus-square" class="w-3 h-3"></i> 3. Assets</h3>
+                        <button onclick="document.getElementById('asset-upload').click()" class="text-[9px] font-black uppercase bg-slate-800 px-2 py-1 rounded border border-slate-700">Upload</button>
+                        <input id="asset-upload" type="file" class="hidden" accept="image/*" onchange="handleAssetUpload(event)">
+                    </div>
+                    <div class="flex gap-2 overflow-x-auto pb-1 scrollbar-hide" id="asset-library"></div>
+                </section>
+
+                <!-- 4. Controls -->
+                <section class="space-y-4 border-t border-slate-800 pt-4">
+                    <div class="flex justify-between items-center">
+                        <h3 class="text-cyan-400 font-black text-xs uppercase">4. Movement</h3>
+                        <div class="flex gap-2">
+                            <button onclick="flipHero()" class="bg-slate-800 p-2 rounded-xl" title="Flip"><i data-lucide="flip-horizontal" class="w-4 h-4"></i></button>
+                            <button onclick="resetHero()" class="bg-slate-800 p-2 rounded-xl" title="Reset"><i data-lucide="rotate-ccw" class="w-4 h-4"></i></button>
+                        </div>
+                    </div>
+                    <div class="space-y-2">
+                        <div class="flex justify-between text-[8px] uppercase font-bold text-slate-500"><span>Size</span></div>
+                        <input type="range" id="scale-slider" min="0.1" max="3" step="0.1" value="1" oninput="updateHeroScale(this.value)">
+                        <div class="flex justify-between text-[8px] uppercase font-bold text-slate-500"><span>Rotate</span></div>
+                        <input type="range" id="rotate-slider" min="-180" max="180" step="1" value="0" oninput="updateHeroRotation(this.value)">
+                    </div>
+                </section>
+
+                <div class="pt-2">
+                    <button onclick="captureFrame()" class="w-full bg-gradient-to-r from-cyan-500 to-blue-600 py-5 rounded-3xl text-xl font-black uppercase shadow-xl active:scale-95 transition-all flex items-center justify-center gap-3">
+                        <i data-lucide="camera" class="w-6 h-6"></i> SNAP FRAME
+                    </button>
+                </div>
+            </div>
+
+            <!-- Viewport & Timeline -->
+            <div class="lg:col-span-9 flex flex-col gap-4">
+                <div id="viewport-frame" onpointerdown="handleStagePointerDown(event)">
+                    <div id="onion-skin"></div>
+                    <div id="playback-overlay">
+                        <img id="playback-img" src="">
+                    </div>
+                    <div id="hero-container">
+                        <!-- Hero injected via JS -->
+                    </div>
+                    <div class="absolute bottom-6 left-6 flex items-center gap-2 bg-black/60 px-4 py-2 rounded-full border border-white/10 pointer-events-none z-[60]">
+                        <div class="w-2 h-2 rounded-full bg-red-600 animate-pulse"></div>
+                        <span id="frame-counter" class="text-[10px] font-black uppercase tracking-widest text-white">Frame 0</span>
+                    </div>
+                    <div class="absolute bottom-8 right-10 opacity-10 font-black italic text-6xl text-white pointer-events-none uppercase font-comic">KIDOVATE</div>
+                </div>
+
+                <!-- Timeline Container -->
+                <div class="bg-slate-900 border border-slate-800 rounded-[50px] p-6 shadow-2xl">
+                    <div class="flex flex-col sm:flex-row justify-between items-center gap-4 mb-6">
+                        <div class="flex items-center gap-4">
+                            <button id="play-btn" onclick="togglePlayback()" class="bg-emerald-500 text-black px-8 py-3 rounded-2xl font-black uppercase flex items-center gap-2 shadow-lg active:scale-90 transition-all">
+                                <i data-lucide="play" id="play-icon" class="w-5 h-5 fill-current"></i> <span id="play-text">PLAY PREVIEW</span>
+                            </button>
+                            <div class="flex flex-col">
+                                <span class="text-[9px] font-black text-slate-500 uppercase tracking-widest">FPS Speed</span>
+                                <input type="range" min="1" max="12" value="4" class="w-24" oninput="updateFPS(this.value)">
+                            </div>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="resetEverything()" class="text-[10px] font-black text-red-500 uppercase px-4 py-2 hover:bg-red-500/10 rounded-xl transition-colors">Reset Everything</button>
+                            <button onclick="downloadFrames()" class="bg-slate-800 px-4 py-2 rounded-xl text-[10px] font-black uppercase border border-slate-700 flex items-center gap-2">
+                                <i data-lucide="download" class="w-3 h-3"></i> Save Frames
+                            </button>
+                        </div>
+                    </div>
+                    <div id="timeline-reel" class="flex gap-4 overflow-x-auto pb-4 scrollbar-hide min-h-[160px]">
+                        <div id="empty-msg" class="w-full py-12 text-center border-4 border-dashed border-slate-800 rounded-[30px] opacity-20 uppercase font-black italic">Snap your first frame!</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ABOUT TAB -->
+        <div id="content-about" class="hidden-tab max-w-3xl mx-auto py-16 bg-slate-900 p-12 rounded-[60px] border border-slate-800 shadow-2xl space-y-6">
+            <h2 class="text-6xl font-black italic text-white mb-8 uppercase font-comic text-center">The Animator</h2>
+            <p class="text-slate-300 font-bold leading-loose text-lg text-center">Kidovate Stop-Motion Studio allows you to create professional animations using your Dummy 13 toys. Pose your character, snap a frame, and repeat. Use the Onion Skin to see your previous position for smooth motion.</p>
+            <div class="h-px bg-slate-800 my-8"></div>
+            <p class="text-cyan-500 font-black uppercase text-sm italic text-center">Bridging physical engineering with digital storytelling.</p>
+        </div>
+    </main>
+
+    <script>
+        const HERO_POSES = [
+            { id: 'p1', svg: `<svg viewBox="0 0 100 150"><circle cx="50" cy="22" r="6" fill="#06f"/><rect x="47" y="28" width="6" height="50" fill="#06f"/><path d="M40 78 L40 130 M60 78 L60 130 M30 40 L15 80 M70 40 L85 80" stroke-width="6" stroke="#06f" fill="none"/><path d="M38 35 Q50 32 62 35 L64 75 Q50 78 36 75 Z" fill="#000"/><path d="M45 18 L55 18 L58 32 L42 32 Z" fill="#000"/><rect x="35" y="85" width="12" height="25" rx="3" fill="#000"/><rect x="53" y="85" width="12" height="25" rx="3" fill="#000"/></svg>` },
+            { id: 'p2', svg: `<svg viewBox="0 0 100 150"><path d="M50 80 L30 110 L45 130 M50 80 L70 100 L60 135 M45 45 L20 35 L30 15 M55 45 L85 60 L75 80" stroke-width="7" stroke="#06f" fill="none"/><circle cx="62" cy="28" r="7" fill="#06f"/><rect x="40" y="40" width="24" height="40" rx="4" transform="rotate(-10 50 60)" fill="#000"/><rect x="25" y="105" width="14" height="25" transform="rotate(30 30 115)" fill="#000"/><rect x="65" y="95" width="14" height="25" transform="rotate(-20 70 105)" fill="#000"/></svg>` },
+            { id: 'p3', svg: `<svg viewBox="0 0 100 150"><path d="M40 85 L40 125 M55 85 L95 75 L95 90 M35 50 L10 60 L20 80 M60 50 L85 40 L90 20" stroke-width="8" stroke="#06f" fill="none"/><circle cx="55" cy="30" r="10" fill="#06f"/><rect x="35" y="45" width="24" height="40" rx="4" transform="rotate(10 45 65)" fill="#000"/></svg>` }
+        ];
+
+        const ASSETS = [
+            { id: 'sword', svg: `<svg viewBox="0 0 100 100"><path d="M50 10 L60 80 L50 90 L40 80 Z" fill="#94a3b8" stroke="black" stroke-width="2"/></svg>` },
+            { id: 'shield', svg: `<svg viewBox="0 0 100 100"><path d="M20 20 Q50 10 80 20 L75 70 Q50 90 25 70 Z" fill="#1e293b" stroke="#06b6d4" stroke-width="4"/></svg>` },
+            { id: 'pow', svg: `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="#ef4444" stroke="black" stroke-width="3"/><text x="50" y="58" text-anchor="middle" font-family="Bangers" font-size="22" fill="white" font-weight="bold">POW</text></svg>` }
+        ];
+
+        // --- STATE ---
+        let heroState = { scale: 1, rotation: 0, flipped: false, posX: 0, posY: 0 };
+        let activePointerId = null;
+        let activeSticker = null;
+        let dragOffset = { x: 0, y: 0 };
+        let frames = [];
+        let isPlaying = false;
+        let playbackInterval = null;
+        let fps = 4;
+
+        function init() {
+            lucide.createIcons();
+            setupColorPalette();
+            setupAssetLibrary();
+            setupPoseGallery();
+            setHeroContent(HERO_POSES[0].svg);
+            
+            window.addEventListener('pointermove', handleGlobalPointerMove);
+            window.addEventListener('pointerup', handleGlobalPointerUp);
+        }
+
+        function switchTab(id) {
+            document.querySelectorAll('.btn-tab').forEach(b => b.classList.remove('active'));
+            document.getElementById('tab-' + id).classList.add('active');
+            ['studio', 'about'].forEach(t => document.getElementById('content-' + t).classList.add('hidden-tab'));
+            document.getElementById('content-' + id).classList.remove('hidden-tab');
+        }
+
+        // --- HERO LOGIC ---
+        function setHeroContent(content) {
+            document.getElementById('hero-container').innerHTML = content;
+            resetHero();
+        }
+
+        function handleHeroUpload(e) {
+            const f = e.target.files[0];
+            if(!f) return;
+            const r = new FileReader();
+            r.onload = (ev) => setHeroContent(`<img src="${ev.target.result}" class="max-w-full max-h-full drop-shadow-2xl">`);
+            r.readAsDataURL(f);
+        }
+
+        function resetHero() {
+            heroState = { scale: 1, rotation: 0, flipped: false, posX: 0, posY: 0 };
+            document.getElementById('scale-slider').value = 1;
+            document.getElementById('rotate-slider').value = 0;
+            applyHeroTransform();
+        }
+
+        function updateHeroScale(v) { heroState.scale = v; applyHeroTransform(); }
+        function updateHeroRotation(v) { heroState.rotation = v; applyHeroTransform(); }
+        function flipHero() { heroState.flipped = !heroState.flipped; applyHeroTransform(); }
+
+        function applyHeroTransform() {
+            const el = document.getElementById('hero-container');
+            const f = heroState.flipped ? -1 : 1;
+            el.style.transform = `translate(${heroState.posX}px, ${heroState.posY}px) scale(${heroState.scale * f}, ${heroState.scale}) rotate(${heroState.rotation}deg)`;
+        }
+
+        // --- DRAGGING ENGINE ---
+        function handleStagePointerDown(e) {
+            if (isPlaying) return;
+            const targetSticker = e.target.closest('.asset-sticker');
+            const targetHero = e.target.closest('#hero-container');
+            
+            if (targetSticker) {
+                activeSticker = targetSticker;
+            } else if (targetHero) {
+                activePointerId = e.pointerId;
+            } else {
+                return;
+            }
+
+            const cx = e.clientX;
+            const cy = e.clientY;
+
+            if (activePointerId !== null) {
+                dragOffset.x = cx - heroState.posX;
+                dragOffset.y = cy - heroState.posY;
+                targetHero.setPointerCapture(e.pointerId);
+            } else {
+                const rect = activeSticker.getBoundingClientRect();
+                dragOffset.x = cx - rect.left;
+                dragOffset.y = cy - rect.top;
+                activeSticker.setPointerCapture(e.pointerId);
+            }
+        }
+
+        function handleGlobalPointerMove(e) {
+            if (isPlaying) return;
+            if (activePointerId !== null && e.pointerId === activePointerId) {
+                heroState.posX = e.clientX - dragOffset.x;
+                heroState.posY = e.clientY - dragOffset.y;
+                applyHeroTransform();
+            } else if (activeSticker) {
+                const viewport = document.getElementById('viewport-frame').getBoundingClientRect();
+                activeSticker.style.left = (e.clientX - viewport.left - dragOffset.x) + 'px';
+                activeSticker.style.top = (e.clientY - viewport.top - dragOffset.y) + 'px';
+            }
+        }
+
+        function handleGlobalPointerUp(e) { 
+            activePointerId = null; 
+            activeSticker = null; 
+        }
+
+        // --- ASSETS & BACKGROUND ---
+        function createSticker(content) {
+            const layer = document.getElementById('viewport-frame');
+            const el = document.createElement('div');
+            el.className = "asset-sticker";
+            el.style.left = "40%"; el.style.top = "40%";
+            el.innerHTML = content;
+            el.ondblclick = () => el.remove();
+            layer.appendChild(el);
+        }
+
+        function handleAssetUpload(e) {
+            const f = e.target.files[0];
+            if(!f) return;
+            const r = new FileReader();
+            r.onload = (ev) => createSticker(`<img src="${ev.target.result}" class="w-full h-full object-contain">`);
+            r.readAsDataURL(f);
+        }
+
+        function handleBgUpload(e) {
+            const f = e.target.files[0];
+            if(!f) return;
+            const r = new FileReader();
+            r.onload = (ev) => {
+                const stage = document.getElementById('viewport-frame');
+                stage.style.backgroundImage = `url(${ev.target.result})`;
+                stage.style.backgroundSize = "cover";
+                stage.style.backgroundPosition = "center";
+            };
+            r.readAsDataURL(f);
+        }
+
+        // --- ANIMATION CORE ---
+        async function captureFrame() {
+            if (isPlaying) togglePlayback();
+            
+            const stage = document.getElementById('viewport-frame');
+            const canvas = await html2canvas(stage, { backgroundColor: null, scale: 1 });
+            const imgData = canvas.toDataURL("image/png");
+            
+            frames.push(imgData);
+            updateTimeline();
+            
+            // Update Onion Skin
+            const skin = document.getElementById('onion-skin');
+            skin.style.backgroundImage = `url(${imgData})`;
+            skin.style.display = "block";
+            
+            document.getElementById('frame-counter').innerText = `Frame ${frames.length}`;
+        }
+
+        function updateTimeline() {
+            const reel = document.getElementById('timeline-reel');
+            const empty = document.getElementById('empty-msg');
+            if (empty) empty.remove();
+            
+            reel.innerHTML = '';
+            frames.forEach((f, i) => {
+                const thumb = document.createElement('div');
+                thumb.className = "panel-thumb";
+                thumb.innerHTML = `<img src="${f}" class="w-full h-full object-cover opacity-70"><div class="absolute bottom-1 right-2 text-[8px] font-black">${i+1}</div>`;
+                reel.appendChild(thumb);
+            });
+            reel.scrollLeft = reel.scrollWidth;
+        }
+
+        function togglePlayback() {
+            if (frames.length < 2) return;
+            
+            isPlaying = !isPlaying;
+            const overlay = document.getElementById('playback-overlay');
+            const img = document.getElementById('playback-img');
+            const pText = document.getElementById('play-text');
+            const pIcon = document.getElementById('play-icon');
+
+            if (isPlaying) {
+                overlay.style.display = "flex";
+                pText.innerText = "STOP PREVIEW";
+                pIcon.innerHTML = `<path d="M6 6h12v12H6z" />`;
+                
+                let i = 0;
+                playbackInterval = setInterval(() => {
+                    img.src = frames[i];
+                    const thumbs = document.querySelectorAll('.panel-thumb');
+                    thumbs.forEach(t => t.classList.remove('active-frame'));
+                    if (thumbs[i]) thumbs[i].classList.add('active-frame');
+                    i = (i + 1) % frames.length;
+                }, 1000 / fps);
+            } else {
+                clearInterval(playbackInterval);
+                overlay.style.display = "none";
+                pText.innerText = "PLAY PREVIEW";
+                pIcon.innerHTML = `<polygon points="5 3 19 12 5 21 5 3"></polygon>`;
+                document.querySelectorAll('.panel-thumb').forEach(t => t.classList.remove('active-frame'));
+            }
+        }
+
+        function updateFPS(v) {
+            fps = v;
+            if (isPlaying) {
+                togglePlayback();
+                togglePlayback();
+            }
+        }
+
+        function downloadFrames() {
+            if (frames.length === 0) return;
+            frames.forEach((f, i) => {
+                const l = document.createElement('a');
+                l.download = `frame_${(i+1).toString().padStart(3, '0')}.png`;
+                l.href = f;
+                l.click();
+            });
+        }
+
+        function resetEverything() {
+            if (confirm("Reset everything? Stage and Reel will be cleared.")) {
+                frames = [];
+                isPlaying = false;
+                clearInterval(playbackInterval);
+                document.getElementById('timeline-reel').innerHTML = '<div id="empty-msg" class="w-full py-12 text-center border-4 border-dashed border-slate-800 rounded-[30px] opacity-20 uppercase font-black italic">Snap your first frame!</div>';
+                document.getElementById('onion-skin').style.display = "none";
+                document.getElementById('playback-overlay').style.display = "none";
+                document.getElementById('frame-counter').innerText = "Frame 0";
+                document.getElementById('viewport-frame').style.backgroundImage = 'none';
+                document.getElementById('viewport-frame').style.backgroundColor = '#1e293b';
+                document.querySelectorAll('.asset-sticker').forEach(s => s.remove());
+                resetHero();
+            }
+        }
+
+        // --- UI UTILS ---
+        function setupColorPalette() {
+            const container = document.getElementById('color-palette');
+            ['#1e293b', '#000000', '#ffffff', '#ffcc00', '#ef4444', '#06b6d4'].forEach(c => {
+                const b = document.createElement('button');
+                b.className = "w-6 h-6 rounded-lg border-2 border-slate-700 hover:border-white";
+                b.style.background = c;
+                b.onclick = () => {
+                    const f = document.getElementById('viewport-frame');
+                    f.style.backgroundImage = 'none';
+                    f.style.backgroundColor = c;
+                };
+                container.appendChild(b);
+            });
+        }
+
+        function setupAssetLibrary() {
+            const lib = document.getElementById('asset-library');
+            ASSETS.forEach(a => {
+                const b = document.createElement('button');
+                b.className = "shrink-0 w-12 h-12 rounded-xl bg-black border border-slate-800 p-2 hover:border-cyan-500";
+                b.innerHTML = a.svg;
+                b.onclick = () => createSticker(a.svg);
+                lib.appendChild(b);
+            });
+        }
+
+        function setupPoseGallery() {
+            const gallery = document.getElementById('hero-gallery');
+            HERO_POSES.forEach(p => {
+                const b = document.createElement('button');
+                b.className = "shrink-0 w-16 h-16 rounded-2xl border-2 border-slate-800 p-1 bg-black hover:border-cyan-500 transition-all";
+                b.innerHTML = p.svg;
+                b.onclick = () => setHeroContent(p.svg);
+                gallery.appendChild(b);
+            });
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
